@@ -1,5 +1,5 @@
 [versions]
-conventionPlugin = "0.13.0"
+conventionPlugin = "0.14.0"
 agp = "9.5.3"
 compileSdk = "37.2"
 minSdk = "24"
