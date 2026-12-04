@@ -1,22 +1,13 @@
 package com.mikepenz.gradle.previewscanner
 
 import org.gradle.api.Project
-import org.gradle.api.tasks.compile.AbstractCompile
 import org.gradle.api.tasks.testing.Test
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 internal fun setupGenerateComposablePreviewPaparazziTestsTask(
     project: Project,
     extension: ComposablePreviewPaparazziExtension,
 ) {
-    // Validate configuration
-    if (extension.packages.get().isEmpty()) {
-        throw IllegalArgumentException(
-            "Please set 'packages' in the composablePreviewPaparazzi extension. " +
-                    "Example: composablePreviewPaparazzi { packages = listOf(\"com.example.previews\") }"
-        )
-    }
-
-    // Register the task
     val generateTestsTask = project.tasks.register(
         "generateComposablePreviewPaparazziTests",
         GenerateComposablePreviewPaparazziTestsTask::class.java
@@ -24,34 +15,25 @@ internal fun setupGenerateComposablePreviewPaparazziTestsTask(
         task.group = "verification"
         task.description = "Generates Paparazzi test files for screenshot testing Composable Previews"
 
-        // Generate in src/test/kotlin instead of build directory
-        task.outputDir.set(project.projectDir.resolve("src/test/kotlin"))
+        // only runs if enabled via the extension (evaluated lazily at execution time, no `afterEvaluate` needed)
+        val enabled = extension.enable
+        task.onlyIf("composablePreviewPaparazzi.enable is set") { enabled.get() }
+
+        // Generated in src/test/kotlin (instead of the build directory), so the generated tests are kept in version control
+        task.outputDir.set(project.layout.projectDirectory.dir("src/test/kotlin"))
         task.scanPackageTrees.set(extension.packages)
         task.includePrivatePreviews.set(extension.includePrivatePreviews)
         task.testClassName.set(extension.testClassName)
         task.testPackageName.set(extension.testPackageName)
     }
 
-    // The tests are now generated directly in src/test/kotlin, so no need to add source directories
-    project.afterEvaluate {
-        project.logger.info("Generated tests will be placed in src/test/kotlin")
-
-        // Make all compile and test tasks depend on the generation task
-        project.tasks.withType(AbstractCompile::class.java).configureEach { compileTask ->
-            if (compileTask.name.contains("Test", ignoreCase = true)) {
-                compileTask.dependsOn(generateTestsTask)
-            }
+    // Make the (unit) test compilations and test tasks run after the generation task
+    project.tasks.withType(KotlinCompilationTask::class.java).configureEach { compileTask ->
+        if (compileTask.name.contains("Test", ignoreCase = true)) {
+            compileTask.dependsOn(generateTestsTask)
         }
-
-        project.tasks.withType(Test::class.java).configureEach { testTask ->
-            testTask.dependsOn(generateTestsTask)
-        }
-
-        // Also handle Kotlin compile tasks specifically
-        project.tasks.configureEach { task ->
-            if (task.name.contains("compileTestKotlin") || task.name.contains("compileDebugUnitTestKotlin")) {
-                task.dependsOn(generateTestsTask)
-            }
-        }
+    }
+    project.tasks.withType(Test::class.java).configureEach { testTask ->
+        testTask.dependsOn(generateTestsTask)
     }
 }

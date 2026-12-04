@@ -12,7 +12,8 @@ import org.gradle.util.GradleVersion
 
 class SettingsConventionPlugin : Plugin<Settings> {
     override fun apply(target: Settings) = with(target) {
-        val minGradleVersion = GradleVersion.version("8.10")
+        // plugin is compiled with Kotlin language/api version 2.2, matching the Kotlin embedded in Gradle 9.x
+        val minGradleVersion = GradleVersion.version("9.0.0")
         require(GradleVersion.current() >= minGradleVersion) {
             "Please use at least ${minGradleVersion.version} or later. Found ${GradleVersion.current().version}"
         }

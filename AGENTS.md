@@ -50,6 +50,7 @@ When bumping versions, update the following files:
 1. `convention/gradle.properties` — `VERSION_NAME` and `VERSION_CODE`
 2. `version-catalog/gradle.properties` — `VERSION_NAME` and `VERSION_CODE`
 3. `version-catalog/libs.versions.toml` — `conventionPlugin` version entry
+4. `settings-convention/gradle.properties` — `VERSION_NAME` and `VERSION_CODE` (only if the settings plugin changed, it is versioned independently)
 
 For a **minor** bump (e.g. `0.9.5 → 0.10.0`), reset the patch to `0` and increment the minor segment. `VERSION_CODE` should reflect the new version numerically (e.g. `0.10.0` → `100`).
 
@@ -66,7 +67,7 @@ chore: bump minor versions
 After a version bump, publish both artifacts to Maven Local to verify the build:
 
 ```bash
-./gradlew version-catalog:publishToMavenLocal && ./gradlew convention:publishToMavenLocal
+./gradlew version-catalog:publishToMavenLocal && ./gradlew convention:publishToMavenLocal settings-convention:publishToMavenLocal
 ```
 
 ### Release Publication
@@ -74,5 +75,5 @@ After a version bump, publish both artifacts to Maven Local to verify the build:
 To publish a release to Maven Central:
 
 ```bash
-./gradlew version-catalog:publishAllPublicationsToMavenCentralRepository -PautomaticRelease=true && ./gradlew convention:publishAllPublicationsToMavenCentralRepository -PautomaticRelease=true
+./gradlew version-catalog:publishAllPublicationsToMavenCentralRepository -PautomaticRelease=true && ./gradlew convention:publishAllPublicationsToMavenCentralRepository -PautomaticRelease=true && ./gradlew settings-convention:publishAllPublicationsToMavenCentralRepository -PautomaticRelease=true
 ```
