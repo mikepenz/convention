@@ -30,6 +30,11 @@ abstract class GenerateComposablePreviewPaparazziTestsTask : DefaultTask() {
 
     @TaskAction
     fun generateTests() {
+        require(scanPackageTrees.get().isNotEmpty()) {
+            "Please set 'packages' in the composablePreviewPaparazzi extension. " +
+                    "Example: composablePreviewPaparazzi { packages = listOf(\"com.example.previews\") }"
+        }
+
         val testDir = outputDir.get().asFile
         testDir.mkdirs()
 

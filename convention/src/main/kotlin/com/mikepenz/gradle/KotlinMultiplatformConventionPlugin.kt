@@ -1,59 +1,41 @@
 package com.mikepenz.gradle
 
 import com.mikepenz.gradle.utils.compileSdkVersion
-import com.mikepenz.gradle.utils.libs
+import com.mikepenz.gradle.utils.minSdkVersion
+import com.mikepenz.gradle.utils.readFlag
 import com.mikepenz.gradle.utils.readLocalProperties
-import com.mikepenz.gradle.utils.readPropertyOrElse
+import com.mikepenz.gradle.utils.tapmocEnabled
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.plugins.JavaPluginExtension
-import org.gradle.jvm.toolchain.JavaLanguageVersion
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JsModuleKind
-import org.jetbrains.kotlin.gradle.dsl.JsSourceMapEmbedMode
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
-import com.gradleup.tapmoc.TapmocExtension
 import java.util.Properties
 
 class KotlinMultiplatformConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         val localProperties = readLocalProperties()
-        val multiplatformEnabled = readPropertyOrElse("com.mikepenz.multiplatform.enabled", "true", localProperties).toBoolean()
-        if (multiplatformEnabled) {
-            with(pluginManager) {
-                apply("org.jetbrains.kotlin.multiplatform")
-            }
+        if (readFlag("com.mikepenz.multiplatform.enabled", true, localProperties)) {
+            pluginManager.apply("org.jetbrains.kotlin.multiplatform")
 
-            val targetsEnabled = readPropertyOrElse("com.mikepenz.targets.enabled", "true", localProperties).toBoolean()
-            if (targetsEnabled) {
-                val androidEnabled = project.readPropertyOrElse("com.mikepenz.android.enabled", "true", localProperties).toBoolean()
-                if (androidEnabled) {
-                    with(pluginManager) {
-                        apply("com.android.kotlin.multiplatform.library")
-                    }
+            if (readFlag("com.mikepenz.targets.enabled", true, localProperties)) {
+                if (readFlag("com.mikepenz.android.enabled", true, localProperties)) {
+                    pluginManager.apply("com.android.kotlin.multiplatform.library")
                 }
 
                 extensions.configure(KotlinMultiplatformExtension::class.java) {
                     it.configureMultiplatformTargets(project = target, localProperties = localProperties)
                 }
             }
+
+            configurePublicationFormat(localProperties = localProperties)
         }
 
-        val hotReloadEnabled = readPropertyOrElse("com.mikepenz.hotreload.enabled", "false", localProperties).toBoolean()
-        if (hotReloadEnabled) {
-            with(pluginManager) {
-                apply("org.jetbrains.compose")
-                apply("org.jetbrains.compose.hot-reload")
-            }
+        if (readFlag("com.mikepenz.hotreload.enabled", false, localProperties)) {
+            pluginManager.apply("org.jetbrains.compose")
+            pluginManager.apply("org.jetbrains.compose.hot-reload")
         }
 
-        val compatPatrouille = project.readPropertyOrElse("com.mikepenz.compatPatrouille.enabled", "true", localProperties).toString()
-        val tapmoc = project.readPropertyOrElse("com.mikepenz.tapmoc.enabled", compatPatrouille, localProperties).toString().toBoolean()
-        if (!tapmoc) configureJava(localProperties = localProperties)
+        if (!tapmocEnabled(localProperties)) configureJava(localProperties = localProperties)
         configureKotlin(localProperties = localProperties)
     }
 }
@@ -63,34 +45,30 @@ fun KotlinMultiplatformExtension.configureMultiplatformTargets(
     localProperties: Properties? = project.readLocalProperties(),
 ) {
     // COMPOSE COMPATIBLE TARGETS START
-    val androidEnabled = project.readPropertyOrElse("com.mikepenz.android.enabled", "true", localProperties).toBoolean()
-    val jvmEnabled = project.readPropertyOrElse("com.mikepenz.jvm.enabled", "true", localProperties).toBoolean()
-    val wasmEnabled = project.readPropertyOrElse("com.mikepenz.wasm.enabled", "true", localProperties).toBoolean()
-    val jsEnabled = project.readPropertyOrElse("com.mikepenz.js.enabled", "true", localProperties).toBoolean()
-    val composeNativeEnabled = project.readPropertyOrElse("com.mikepenz.composeNative.enabled", "true", localProperties).toBoolean()
-    val nativeEnabled = project.readPropertyOrElse("com.mikepenz.native.enabled", "false", localProperties).toBoolean()
+    val androidEnabled = project.readFlag("com.mikepenz.android.enabled", true, localProperties)
+    val jvmEnabled = project.readFlag("com.mikepenz.jvm.enabled", true, localProperties)
+    val wasmEnabled = project.readFlag("com.mikepenz.wasm.enabled", true, localProperties)
+    val wasmBrowserEnabled = project.readFlag("com.mikepenz.wasm.browser.enabled", true, localProperties)
+    val jsEnabled = project.readFlag("com.mikepenz.js.enabled", true, localProperties)
+    val jsBrowserEnabled = project.readFlag("com.mikepenz.js.browser.enabled", true, localProperties)
+    val composeNativeEnabled = project.readFlag("com.mikepenz.composeNative.enabled", true, localProperties)
+    val nativeEnabled = project.readFlag("com.mikepenz.native.enabled", false, localProperties)
     // COMPOSE COMPATIBLE TARGETS FALSE
 
     applyDefaultHierarchyTemplate()
 
     // COMPOSE COMPATIBLE TARGETS START
-    if (androidEnabled) {
-        if (project.pluginManager.hasPlugin("com.android.kotlin.multiplatform.library")) {
-            android {
-                compileSdk {
-                    version = release(project.compileSdkVersion.first) {
-                        minorApiLevel = project.compileSdkVersion.second
-                    }
+    // AGP 9 (built-in Kotlin) no longer allows `com.android.library` / `com.android.application` together with KMP,
+    // and Kotlin 2.5 deprecates `androidTarget`. Only the `com.android.kotlin.multiplatform.library` plugin is supported.
+    if (androidEnabled && project.pluginManager.hasPlugin("com.android.kotlin.multiplatform.library")) {
+        android {
+            compileSdk {
+                version = release(project.compileSdkVersion.first) {
+                    minorApiLevel = project.compileSdkVersion.second
                 }
-                val minSdk = project.readPropertyOrElse("com.mikepenz.android.minSdk", project.libs.findVersion("minSdk").get().requiredVersion, localProperties)?.toInt()
-                this.minSdk = minSdk
             }
-        } else if (project.pluginManager.hasPlugin("com.android.library")) {
-            androidTarget {
-                publishLibraryVariants("release")
-            }
+            minSdk = project.minSdkVersion(localProperties)
         }
-
     }
 
     if (jvmEnabled) {
@@ -98,21 +76,18 @@ fun KotlinMultiplatformExtension.configureMultiplatformTargets(
     }
 
     if (wasmEnabled) {
-        @OptIn(ExperimentalWasmDsl::class)
         wasmJs {
             nodejs()
-            browser()
+            if (wasmBrowserEnabled) browser()
         }
     }
 
     if (jsEnabled) {
-        js(IR) {
-            nodejs {}
-            browser {}
+        js {
+            nodejs()
+            if (jsBrowserEnabled) browser()
             compilerOptions {
                 moduleKind.set(JsModuleKind.MODULE_UMD)
-                sourceMap.set(true)
-                sourceMapEmbedSources.set(null as? JsSourceMapEmbedMode?)
             }
         }
     }
@@ -127,77 +102,20 @@ fun KotlinMultiplatformExtension.configureMultiplatformTargets(
 
     if (nativeEnabled) {
         // tier 2
+        // note: `watchosX64`, `tvosX64` (and `macosX64`) and `watchosArm32` are errors as of Kotlin 2.5
         linuxX64()
         linuxArm64()
         watchosSimulatorArm64()
-        watchosX64()
-        watchosArm32()
         watchosArm64()
         tvosSimulatorArm64()
-        tvosX64()
         tvosArm64()
 
         // tier 3
-        // androidNativeArm32()
-        // androidNativeArm64()
-        // androidNativeX86()
-        // androidNativeX64()
+        // androidNative* targets are deprecated as of Kotlin 2.5
         mingwX64()
         watchosDeviceArm64()
     }
 }
 
-fun Project.configureKotlin(
-    localProperties: Properties? = readLocalProperties(),
-) {
-    val warningsAsErrors = project.readPropertyOrElse("com.mikepenz.kotlin.warningsAsErrors.enabled", "true", localProperties).toString().toBoolean()
-    val compatPatrouille = project.readPropertyOrElse("com.mikepenz.compatPatrouille.enabled", "true", localProperties).toString()
-    val tapmoc = project.readPropertyOrElse("com.mikepenz.tapmoc.enabled", compatPatrouille, localProperties).toString().toBoolean()
-    val javaVersion = readPropertyOrElse("com.mikepenz.java.version", "17", localProperties)!!.toInt()
-    val kotlinVersion = readPropertyOrElse("com.mikepenz.kotlin.version", "2.1.21", localProperties)!!
-
-    tasks.withType(KotlinCompilationTask::class.java).configureEach {
-        it.compilerOptions {
-            allWarningsAsErrors.set(warningsAsErrors)
-
-            if (!tapmoc) {
-                if (this is KotlinJvmCompilerOptions) {
-                    jvmTarget.set(JvmTarget.fromTarget("$javaVersion"))
-                }
-
-                languageVersion.set(KotlinVersion.fromVersion(kotlinVersion))
-                apiVersion.set(KotlinVersion.fromVersion(kotlinVersion))
-            }
-        }
-    }
-
-
-    if (tapmoc) {
-        with(pluginManager) {
-            apply("com.gradleup.tapmoc")
-        }
-
-        tapmoc {
-            java(javaVersion)
-            kotlin(kotlinVersion)
-        }
-    }
-}
-
-fun Project.configureJava(localProperties: Properties?) {
-    if (extensions.findByType(JavaPluginExtension::class.java) != null) {
-        java {
-            toolchain {
-                val javaVersion = readPropertyOrElse("com.mikepenz.java.version", "17", localProperties)!!.toInt()
-                it.languageVersion.set(JavaLanguageVersion.of(javaVersion))
-            }
-        }
-    }
-}
-
-private fun Project.java(action: JavaPluginExtension.() -> Unit) = extensions.configure(JavaPluginExtension::class.java, action)
-
-internal fun Project.tapmoc(action: TapmocExtension.() -> Unit) = extensions.configure(TapmocExtension::class.java, action)
-
-internal fun org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension.android(action: com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget.() -> Unit) =
+internal fun KotlinMultiplatformExtension.android(action: com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget.() -> Unit) =
     this.extensions.configure(com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget::class.java, action)

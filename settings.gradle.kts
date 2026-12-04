@@ -15,12 +15,6 @@ dependencyResolutionManagement {
     }
 }
 
-pluginManagement {
-    plugins {
-        id("com.vanniktech.maven.publish") version "0.37.0" apply false
-        id("nl.littlerobots.version-catalog-update") version "1.1.2"
-    }
-}
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }

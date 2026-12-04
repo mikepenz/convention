@@ -17,8 +17,16 @@ conventionPlugin = { id = "com.mikepenz.convention.root", version.ref = "convent
 
 Add the following to the root `build.gradle.kts` file:
 
-```groovy
-alias(libs.plugins.conventionPlugin)
+```kts
+plugins {
+    alias(libs.plugins.conventionPlugin)
+    // plugins used by the convention plugins need to be on the build classpath
+    alias(baseLibs.plugins.tapmoc) apply false
+    // declare the Kotlin Gradle plugin (e.g. `kotlinJvm`, `kotlinMultiplatform` or `composeCompiler`).
+    // Required for Android-only projects, otherwise AGP falls back to its own (older) Kotlin Gradle plugin version.
+    alias(baseLibs.plugins.kotlinJvm) apply false
+    // ...
+}
 ```
 
 Apply sub-plugins to the specific module:
@@ -36,15 +44,26 @@ plugins {
 > [!IMPORTANT]  
 > The `version-catalog` plugin is required for the opinionated `android-*` plugins to work correctly.
 
+> [!NOTE]
+> Requires Gradle 9+, AGP 9+ (built-in Kotlin) and Kotlin 2.5+.
+
 ## Plugins
 
 ### `com.mikepenz.convention.root`
 
-This plugin is currently no-op.
+Applies optional root level tooling:
+
+```properties
+# applies the version catalog update plugin - disabled by default
+com.mikepenz.version-catalog-update.enabled=true
+# applies ktlint to all projects - disabled by default
+com.mikepenz.ktlint.enabled=true
+```
 
 ### `com.mikepenz.convention.kotlin-multiplatform`
 
 Applies the Kotlin Multiplatform plugin onto the respective module, and configures Java and Kotlin.
+The Android target uses the `com.android.kotlin.multiplatform.library` plugin (`androidTarget` together with `com.android.library` is no longer supported with AGP 9 / Kotlin 2.5).
 
 #### Configuration options
 
@@ -61,24 +80,78 @@ com.mikepenz.android.enabled=true
 com.mikepenz.jvm.enabled=true
 # configure wasm target - enabled by default
 com.mikepenz.wasm.enabled=true
+# configure the browser environment for the wasm target (nodejs is always configured) - enabled by default
+com.mikepenz.wasm.browser.enabled=true
 # configure js target - enabled by default
 com.mikepenz.js.enabled=true
+# configure the browser environment for the js target (nodejs is always configured) - enabled by default
+com.mikepenz.js.browser.enabled=true
 # configure composeNative target - enabled by default
 # note this only enables native targets which support compose
 com.mikepenz.composeNative.enabled=true
 # configure native target - disabled by default
 # this enables native targets which do NOT support compose
 com.mikepenz.native.enabled=true
+# opt-in to the experimental Kotlin 2.5 `.kar` publication format (Kotlin Archive)
+# publishes all non JVM / Android platform artifacts as a single archive - not set by default (KGP default format)
+com.mikepenz.kotlin.publicationFormat=KOTLIN_ARCHIVE
 ```
+
+#### Kotlin compatibility
+
+Projects are compiled with the latest Kotlin version from the version catalog, while targeting an older
+Kotlin language / api version (via [tapmoc](https://github.com/GradleUp/tapmoc)) so libraries stay consumable by projects on older Kotlin versions.
+
+```properties
+# Kotlin version to be compatible with - defaults to 2.4.0 (minimum 2.2)
+com.mikepenz.kotlin.version=2.4.0
+# JVM target - defaults to 17
+com.mikepenz.java.version=17
+# use tapmoc to configure the compatibility - enabled by default (replaces the deprecated `com.mikepenz.compatPatrouille.enabled`)
+com.mikepenz.tapmoc.enabled=true
+# fail on Kotlin compiler warnings - enabled by default
+com.mikepenz.kotlin.warningsAsErrors.enabled=true
+```
+
+> [!NOTE]
+> The compatibility version applies to JVM / Android artifacts and Kotlin metadata.
+> KLIB based targets (JS, Wasm, Native) are always written with the ABI version of the compiler used (e.g. 2.5.0), as producing
+> KLIBs for an older ABI version is not supported. Kotlin Multiplatform consumers with JS, Wasm or Native targets therefore need
+> the same or a newer Kotlin version.
+
+> [!NOTE]
+> `.kar` publications can only be consumed by Kotlin Multiplatform projects using Kotlin 2.5 or newer (JVM / Android artifacts
+> are published separately and stay consumable by older versions). KGP fails the publication if the host can't build all targets
+> (cross-compilation of Apple KLIBs works on any host, cinterop requires macOS).
+
+#### ABI validation
+
+Kotlin's built-in ABI validation (`checkKotlinAbi`, part of `check`, and `updateKotlinAbi`) replaces the
+`org.jetbrains.kotlinx.binary-compatibility-validator` plugin. Reference dumps are stored in `api/`, using the same format.
+
+```properties
+# enable ABI validation - disabled by default. Set to `false` in a module's `gradle.properties` to opt-out a module
+com.mikepenz.binary-compatibility-validator.enabled=true
+```
+
+Modules containing `app` in their name are skipped. Android-only (AGP built-in Kotlin) modules are not supported by the
+built-in ABI validation yet (Kotlin 2.5.0), and are skipped as well.
+
+### `com.mikepenz.convention.kotlin`
+
+Configures Kotlin for the module (`com.mikepenz.kotlin.variant`, defaults to `android`).
+For the `android` variant no Kotlin plugin is applied, as AGP 9+ provides built-in Kotlin support (applying `org.jetbrains.kotlin.android` is no longer allowed).
+Use `jvm` to apply the Kotlin JVM plugin, or `multiplatform` to apply the `com.mikepenz.convention.kotlin-multiplatform` plugin.
 
 ## `com.mikepenz.convention.android-application`
 
 Applies the Android application plugin to the respecitve module.
 This also has various opinionated configurations:
 
-- Compose will be enabled
+- Compose will be enabled (`com.mikepenz.compose.enabled`), applying the Compose compiler plugin
 - VersionCode/Name are resolved via `VERSION_CODE`/`VERSION_NAME` from the `gradle.properties`
-- Source & Target compile compatibility is set to JVM 17
+- Source & Target compile compatibility is set to JVM 17 (if tapmoc is disabled)
+- Release builds are minified, `proguard-rules.pro` is applied if it exists
 - Unit tests are disabled for release builds
 
 ## `com.mikepenz.convention.android-library`
@@ -92,12 +165,17 @@ Similar to `android-application`, without app specific configuration.
 ## `com.mikepenz.convention.compose`
 
 Configures the compose plugin for the respective module.
-This also configures reports and metrics destinations of the compose plugin.
+
+```properties
+# write compose compiler reports and metrics to `build/compose_compiler` - disabled by default
+com.mikepenz.compose.reports.enabled=true
+```
 
 ## `com.mikepenz.convention.publishing`
 
 Configures publishing support for the respective module via the `com.vanniktech.maven.publish` plugin.
-It also configures and enables `Dokka` for documentation.
+It also configures and enables `Dokka` for documentation (used for the javadoc jar).
+Additionally, an `installLocally` repository is registered, publishing to the root `build/localMaven` directory.
 
 # version-catalog
 
