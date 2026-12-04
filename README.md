@@ -47,6 +47,20 @@ plugins {
 > [!NOTE]
 > Requires Gradle 9+, AGP 9+ (built-in Kotlin) and Kotlin 2.5+.
 
+### Migrating to convention 0.14.0 / version-catalog 0.25.0
+
+- Remove `alias(baseLibs.plugins.binaryCompatiblityValidator)` and any `kotlinAndroid` plugin usages from the build files, both were removed from the catalog.
+- Add `alias(baseLibs.plugins.tapmoc) apply false` (unless `com.mikepenz.tapmoc.enabled=false`) and a Kotlin Gradle plugin (e.g. `alias(baseLibs.plugins.kotlinJvm) apply false`) to the root `build.gradle.kts`.
+- Run `./gradlew updateKotlinAbi` once in projects with ABI validation enabled. The built-in validation also checks the Android target of KMP modules (`api/android/*.api`), and existing dumps still list the native targets removed in Kotlin 2.5.
+- The catalog `minSdk` is now 24. Projects pinning a lower value via `com.mikepenz.android.minSdk` fail the manifest merger with dependencies requiring 24.
+- `com.mikepenz.kotlin.version` must be 2.2 or newer (Kotlin 2.5 rejects language / api version 2.0 and 2.1). The same applies to included builds (e.g. a `plugin-build`) compiled with Kotlin 2.5.
+- `com.mikepenz.compatPatrouille.enabled` is deprecated, use `com.mikepenz.tapmoc.enabled`.
+- The deprecated `compose.*` dependency accessors of the Compose Multiplatform plugin map to catalog entries:
+  - `compose.preview` -> `baseLibs.jetbrains.compose.ui.tooling.preview` (`org.jetbrains.compose.ui:ui-tooling-preview`, multiplatform `androidx.compose.ui.tooling.preview.Preview`)
+  - `compose.uiTooling` -> `baseLibs.jetbrains.compose.ui.tooling` (`org.jetbrains.compose.ui:ui-tooling`)
+  - `compose.components.uiToolingPreview` -> `baseLibs.jetbrains.compose.ui.tooling.preview` as well, replacing the `org.jetbrains.compose.ui.tooling.preview.Preview` imports with `androidx.compose.ui.tooling.preview.Preview`
+- Settings files still referencing the shut down `maven.pkg.jetbrains.space` repositories can fail with misleading "plugin not found" errors (e.g. for `foojay-resolver-convention`), remove those repositories.
+
 ## Plugins
 
 ### `com.mikepenz.convention.root`
@@ -95,6 +109,9 @@ com.mikepenz.native.enabled=true
 # opt-in to the experimental Kotlin 2.5 `.kar` publication format (Kotlin Archive)
 # publishes all non JVM / Android platform artifacts as a single archive - not set by default (KGP default format)
 com.mikepenz.kotlin.publicationFormat=KOTLIN_ARCHIVE
+# run Compose Multiplatform's `checkComposeUiTestConfigurationFor{Js,WasmJs}` tasks - disabled by default
+# they fail for js / wasmJs targets without an executable binary (e.g. libraries), see CMP-4906
+com.mikepenz.compose.uiTestConfigurationCheck.enabled=true
 ```
 
 #### Kotlin compatibility

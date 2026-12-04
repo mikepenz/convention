@@ -8,6 +8,7 @@ import com.mikepenz.gradle.utils.readPropertyOrElse
 import com.mikepenz.gradle.utils.tapmocEnabled
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.plugins.UnknownPluginException
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -75,7 +76,15 @@ fun Project.configureKotlin(
     }
 
     if (tapmoc) {
-        pluginManager.apply("com.gradleup.tapmoc")
+        try {
+            pluginManager.apply("com.gradleup.tapmoc")
+        } catch (e: UnknownPluginException) {
+            throw IllegalStateException(
+                "The tapmoc plugin is not on the build classpath of '$path'. Declare it in the root project, " +
+                        "e.g. `alias(baseLibs.plugins.tapmoc) apply false`, or disable it via 'com.mikepenz.tapmoc.enabled=false'.",
+                e
+            )
+        }
         tapmoc {
             java(javaVersion)
             // tapmoc requires a full `X.Y.Z` version

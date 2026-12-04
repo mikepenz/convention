@@ -37,6 +37,21 @@ class KotlinMultiplatformConventionPlugin : Plugin<Project> {
 
         if (!tapmocEnabled(localProperties)) configureJava(localProperties = localProperties)
         configureKotlin(localProperties = localProperties)
+
+        if (!readFlag("com.mikepenz.compose.uiTestConfigurationCheck.enabled", false, localProperties)) {
+            disableComposeUiTestConfigurationCheck()
+        }
+    }
+}
+
+/**
+ * Compose Multiplatform 1.13+ registers `checkComposeUiTestConfigurationFor{Js,WasmJs}` (part of `check`), which fails if the
+ * js / wasmJs target declares no executable binary (CMP-4906). Libraries don't declare one, so the check is disabled by default.
+ * Modules running Compose UI tests on js / wasmJs can re-enable it via `com.mikepenz.compose.uiTestConfigurationCheck.enabled=true`.
+ */
+private fun Project.disableComposeUiTestConfigurationCheck() {
+    tasks.named { it.startsWith("checkComposeUiTestConfigurationFor") }.configureEach {
+        it.enabled = false
     }
 }
 
