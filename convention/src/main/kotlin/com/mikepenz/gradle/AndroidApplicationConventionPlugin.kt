@@ -6,6 +6,7 @@ import com.mikepenz.gradle.utils.readFlag
 import com.mikepenz.gradle.utils.readLocalProperties
 import com.mikepenz.gradle.utils.readPropertyOrElse
 import com.mikepenz.gradle.utils.readSigningProperty
+import com.mikepenz.gradle.utils.registerKeystoreFromBase64
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
@@ -36,7 +37,12 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             if (signing) {
                 // values resolve from properties (CI `-P`), the environment (CI step `env:`) or the `.env` files configured via `com.mikepenz.env.files`
                 val variant = readPropertyOrElse("com.mikepenz.android.signing.variant", null, localProperties)
-                val storeFileProp = readSigningProperty("storeFile", variant, localProperties) ?: ""
+                var storeFileProp = readSigningProperty("storeFile", variant, localProperties) ?: ""
+                // optionally the keystore itself, base64 encoded, so no keystore has to exist at rest
+                val storeBase64Prop = readSigningProperty("storeBase64", variant, localProperties)
+                if (!storeBase64Prop.isNullOrEmpty() && (storeFileProp.isEmpty() || !file(storeFileProp).exists())) {
+                    storeFileProp = registerKeystoreFromBase64(variant, storeBase64Prop).path
+                }
                 val storePasswordProp = readSigningProperty("storePassword", variant, localProperties) ?: ""
                 val keyAliasProp = readSigningProperty("keyAlias", variant, localProperties) ?: ""
                 val keyPasswordProp = readSigningProperty("keyPassword", variant, localProperties) ?: ""
