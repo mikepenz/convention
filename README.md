@@ -78,7 +78,24 @@ org.gradle.isolated-projects=true
 
 ### Build classpath security constraints
 
-The convention plugin raises BouncyCastle (pulled in by AGP) to a version without the critical advisory [GHSA-9pwp-9qqc-pr26](https://github.com/advisories/GHSA-9pwp-9qqc-pr26). Projects no longer need their own `buildscript` constraint for it.
+The convention plugins raise BouncyCastle (pulled in by AGP, its lint tool and Paparazzi) to a version without the critical
+advisory [GHSA-9pwp-9qqc-pr26](https://github.com/advisories/GHSA-9pwp-9qqc-pr26). This covers the build classpath, and the
+lint and Paparazzi classpaths of modules applying a convention plugin. Projects no longer need their own `buildscript`
+constraint for it.
+
+### Migrating to convention 0.16.0 / version-catalog 0.27.0
+
+- Paparazzi moved from the `dev.mikepenz.paparazzi` fork to upstream `app.cash.paparazzi`. `alias(baseLibs.plugins.paparazzi)`
+  follows automatically. Upstream renders with layoutlib 17 (API 37): **re-record all snapshots once**. Like the fork, it
+  requires Java 21.
+- Generated preview tests are only regenerated while `composablePreviewPaparazzi.enable` is set, otherwise the committed
+  file keeps its old `MAX_API_LEVEL`.
+- The preview scanner and JUnit are added as `testImplementation` instead of `implementation` by the Paparazzi plugin.
+- `com.mikepenz.kotlin.warningsAsErrors.enabled` is now a default, which `kotlin { compilerOptions { allWarningsAsErrors } }`
+  overrides.
+- A `consumer-rules.pro` in an Android library module is now packaged into the AAR, check existing files.
+- ABI validation now includes modules which only contain the letters `app`, such as `mapper`. Run `updateKotlinAbi` once
+  for those.
 
 ### Migrating to convention 0.14.0 / version-catalog 0.25.0
 
@@ -184,7 +201,7 @@ Kotlin's built-in ABI validation (`checkKotlinAbi`, part of `check`, and `update
 com.mikepenz.binary-compatibility-validator.enabled=true
 ```
 
-Modules containing `app` in their name are skipped. Android-only (AGP built-in Kotlin) modules are not supported by the
+Modules with `app` as a word in their name (e.g. `app`, `app-test`) are skipped. Android-only (AGP built-in Kotlin) modules are not supported by the
 built-in ABI validation yet (Kotlin 2.5.0), and are skipped as well.
 
 ### `com.mikepenz.convention.kotlin`
@@ -206,7 +223,8 @@ This also has various opinionated configurations:
 
 ## `com.mikepenz.convention.android-library`
 
-Similar to `android-application`, without app specific configuration.
+Similar to `android-application`, without app specific configuration. A `consumer-rules.pro` in the module is packaged into
+the AAR, `proguard-rules.pro` only applies when minifying the library itself.
 
 ## `com.mikepenz.convention.android-test`
 
@@ -256,6 +274,14 @@ dependencyResolutionManagement {
 > [!NOTE]  
 > The libs provided are required to be called `baseLibs` if you also intend to use the `convention` plugin.
 > The `convention` plugin uses the `baseLibs` catalog to resolve the versions of various plugins.
+
+# Testing
+
+The functional tests build sample projects with the plugins. They require an Android SDK and are not part of `check`:
+
+```bash
+./gradlew convention:functionalTest
+```
 
 # Publishing
 
