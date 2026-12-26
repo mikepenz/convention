@@ -15,6 +15,12 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         extensions.configure(LibraryExtension::class.java) { extension ->
             configureAndroidCommon(extension, localProperties)
 
+            // rules consumers of the library need, packaged into the AAR (in contrast to `proguard-rules.pro`,
+            // which only applies when minifying the library itself)
+            if (file("consumer-rules.pro").exists()) {
+                extension.defaultConfig.consumerProguardFiles("consumer-rules.pro")
+            }
+
             extension.buildTypes.named("release") { buildType ->
                 buildType.isMinifyEnabled = false
                 configureProguardFiles(extension, buildType)
