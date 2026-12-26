@@ -220,7 +220,8 @@ abstract class GenerateComposablePreviewPaparazziTestsTask : DefaultTask() {
 
             object PaparazziPreviewRule {
                 const val UNDEFINED_API_LEVEL = -1
-                const val MAX_API_LEVEL = 36
+                // the API level of the layoutlib used by Paparazzi
+                const val MAX_API_LEVEL = 37
                 
                 fun createFor(preview: ComposablePreview<AndroidPreviewInfo>): Paparazzi {
                     val previewInfo = preview.previewInfo
