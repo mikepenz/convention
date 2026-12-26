@@ -23,7 +23,58 @@ dependencies {
     }
 }
 
+// Functional tests build sample projects with the plugins. They need an Android SDK, and are therefore not part of
+// `check`, run them via `./gradlew convention:functionalTest`.
+val functionalTest: SourceSet by sourceSets.creating
+
+/** Third party plugins the convention plugins apply, put on the build classpath of the test projects. */
+val pluginsUnderTest: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    extendsFrom(configurations.compileOnly.get(), configurations.implementation.get())
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        // Paparazzi requires Java 21
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21)
+    }
+}
+
+fun marker(plugin: Provider<PluginDependency>): Provider<String> =
+    plugin.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version.requiredVersion}" }
+
+dependencies {
+    pluginsUnderTest(marker(libs.plugins.ktlint))
+    pluginsUnderTest(marker(libs.plugins.paparazzi))
+
+    "functionalTestImplementation"(libs.junit)
+    "functionalTestImplementation"("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")
+}
+
+tasks.pluginUnderTestMetadata {
+    pluginClasspath.from(pluginsUnderTest)
+}
+
+tasks.register<Test>("functionalTest") {
+    group = "verification"
+    description = "Builds sample projects with the convention plugins."
+    testClassesDirs = functionalTest.output.classesDirs
+    classpath = functionalTest.runtimeClasspath
+    // tests are skipped without an Android SDK, and depend on downloaded dependencies, so never reuse a result
+    doNotTrackState("depends on the local Android SDK and downloaded dependencies")
+    // the sample builds run on the JVM of the tests
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    systemProperty("convention.rootDir", rootDir.absolutePath)
+    // forward a custom trust store to the sample builds, see the test
+    listOf("javax.net.ssl.trustStore", "javax.net.ssl.trustStoreType", "javax.net.ssl.trustStorePassword").forEach { key ->
+        providers.systemProperty(key).orNull?.let { systemProperty(key, it) }
+    }
+}
+
 gradlePlugin {
+    testSourceSets(functionalTest)
+
     plugins {
         register("root") {
             id = "com.mikepenz.convention.root"
