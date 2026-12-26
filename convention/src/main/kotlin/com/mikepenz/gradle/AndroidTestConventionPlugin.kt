@@ -11,6 +11,7 @@ class AndroidTestConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.android.test")
 
         val localProperties = readLocalProperties()
+        applyKtlintIfEnabled(localProperties)
         extensions.configure(TestExtension::class.java) { extension ->
             configureAndroidCommon(extension, localProperties)
 

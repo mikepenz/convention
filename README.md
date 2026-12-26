@@ -47,6 +47,39 @@ plugins {
 > [!NOTE]
 > Requires Gradle 9+, AGP 9+ (built-in Kotlin) and Kotlin 2.5+.
 
+### Large projects
+
+Recommended `gradle.properties` for consumers, following Android's [large project guidance](https://developer.android.com/build/large-projects):
+
+```properties
+# setting `jvmargs` replaces both defaults, so set the heap and the metaspace size
+org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError
+org.gradle.caching=true
+org.gradle.parallel=true
+org.gradle.tooling.parallel=true
+org.gradle.configuration-cache=true
+org.gradle.configuration-cache.parallel=true
+# incubating, see below
+org.gradle.isolated-projects=true
+```
+
+[Isolated Projects](https://docs.gradle.org/current/userguide/isolated_projects.html) is supported by the convention plugins, with these limits:
+
+- The Kotlin Gradle plugin (2.5.0) does not support it for JS and Wasm targets. Only enable it with `com.mikepenz.js.enabled=false` and `com.mikepenz.wasm.enabled=false`.
+- With `com.mikepenz.ktlint.enabled=true`, ktlint is only applied to the root project and to modules using a convention plugin,
+  as a project plugin can't configure other projects. To also cover the remaining modules, add this to `settings.gradle.kts`
+  (ktlint has to be declared in the root project, `alias(baseLibs.plugins.ktlint) apply false`):
+
+  ```kotlin
+  gradle.lifecycle.afterProject {
+      pluginManager.apply("org.jlleitschuh.gradle.ktlint")
+  }
+  ```
+
+### Build classpath security constraints
+
+The convention plugin raises BouncyCastle (pulled in by AGP) to a version without the critical advisory [GHSA-9pwp-9qqc-pr26](https://github.com/advisories/GHSA-9pwp-9qqc-pr26). Projects no longer need their own `buildscript` constraint for it.
+
 ### Migrating to convention 0.14.0 / version-catalog 0.25.0
 
 - Remove `alias(baseLibs.plugins.binaryCompatiblityValidator)` and any `kotlinAndroid` plugin usages from the build files, both were removed from the catalog.
@@ -70,7 +103,7 @@ Applies optional root level tooling:
 ```properties
 # applies the version catalog update plugin - disabled by default
 com.mikepenz.version-catalog-update.enabled=true
-# applies ktlint to all projects - disabled by default
+# applies ktlint to all projects - disabled by default (see "Large projects" for isolated projects)
 com.mikepenz.ktlint.enabled=true
 ```
 

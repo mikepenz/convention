@@ -4,8 +4,13 @@ import com.mikepenz.gradle.utils.readFlag
 import com.mikepenz.gradle.utils.readLocalProperties
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.configuration.BuildFeatures
+import javax.inject.Inject
 
-class RootConventionPlugin : Plugin<Project> {
+abstract class RootConventionPlugin : Plugin<Project> {
+    @get:Inject
+    protected abstract val buildFeatures: BuildFeatures
+
     override fun apply(target: Project) = with(target) {
         val localProperties = readLocalProperties()
 
@@ -17,9 +22,13 @@ class RootConventionPlugin : Plugin<Project> {
         }
 
         if (readFlag("com.mikepenz.ktlint.enabled", false, localProperties)) {
-            pluginManager.apply("org.jlleitschuh.gradle.ktlint")
-            subprojects {
-                it.pluginManager.apply("org.jlleitschuh.gradle.ktlint")
+            pluginManager.apply(KTLINT_PLUGIN_ID)
+            // cross project configuration is not allowed with isolated projects, there only modules
+            // using a convention plugin (see `applyKtlintIfEnabled`) are covered
+            if (!buildFeatures.isolatedProjects.active.getOrElse(false)) {
+                subprojects {
+                    it.pluginManager.apply(KTLINT_PLUGIN_ID)
+                }
             }
         }
     }

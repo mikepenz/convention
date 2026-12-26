@@ -20,6 +20,7 @@ class PublishingConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("com.vanniktech.maven.publish")
         pluginManager.apply("org.jetbrains.dokka")
+        applyKtlintIfEnabled()
 
         configureDocumentation()
         configurePublishing()

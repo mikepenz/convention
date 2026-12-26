@@ -9,6 +9,7 @@ import org.gradle.api.Project
 class KotlinConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         val localProperties = readLocalProperties()
+        applyKtlintIfEnabled(localProperties)
 
         when (val variant = readPropertyOrElse("com.mikepenz.kotlin.variant", "android", localProperties).toString()) {
             // the multiplatform setup is fully handled by the multiplatform convention plugin

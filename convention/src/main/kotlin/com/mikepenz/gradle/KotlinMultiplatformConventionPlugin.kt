@@ -14,6 +14,7 @@ import java.util.Properties
 class KotlinMultiplatformConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         val localProperties = readLocalProperties()
+        applyKtlintIfEnabled(localProperties)
         if (readFlag("com.mikepenz.multiplatform.enabled", true, localProperties)) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
 
