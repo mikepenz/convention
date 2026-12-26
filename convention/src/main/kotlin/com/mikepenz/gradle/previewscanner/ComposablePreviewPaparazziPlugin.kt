@@ -1,5 +1,6 @@
 package com.mikepenz.gradle.previewscanner
 
+import com.mikepenz.gradle.constrainAndroidToolDependencies
 import com.mikepenz.gradle.utils.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -22,6 +23,7 @@ class ComposablePreviewPaparazziPlugin : Plugin<Project> {
         extension.testPackageName.convention("generated.paparazzi.tests")
 
         setupGenerateComposablePreviewPaparazziTestsTask(project, extension)
+        project.constrainAndroidToolDependencies()
 
         project.dependencies.apply {
             add("implementation", project.libs.findLibrary("composablePreviewScanner").get())

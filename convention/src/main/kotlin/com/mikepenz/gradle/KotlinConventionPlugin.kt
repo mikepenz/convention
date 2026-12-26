@@ -10,6 +10,7 @@ class KotlinConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         val localProperties = readLocalProperties()
         applyKtlintIfEnabled(localProperties)
+        constrainAndroidToolDependencies()
 
         when (val variant = readPropertyOrElse("com.mikepenz.kotlin.variant", "android", localProperties).toString()) {
             // the multiplatform setup is fully handled by the multiplatform convention plugin

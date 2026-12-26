@@ -10,6 +10,7 @@ class ComposeConventionPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         applyKtlintIfEnabled()
+        constrainAndroidToolDependencies()
         configureCompose()
     }
 }

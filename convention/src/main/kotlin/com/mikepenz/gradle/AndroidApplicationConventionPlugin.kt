@@ -16,6 +16,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
         val localProperties = readLocalProperties()
         applyKtlintIfEnabled(localProperties)
+        constrainAndroidToolDependencies()
         val compose = readFlag("com.mikepenz.compose.enabled", true, localProperties)
         if (compose) {
             // Since Kotlin 2.0 the Compose compiler Gradle plugin is required when compose is enabled

@@ -11,6 +11,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
 
         val localProperties = readLocalProperties()
         applyKtlintIfEnabled(localProperties)
+        constrainAndroidToolDependencies()
         extensions.configure(LibraryExtension::class.java) { extension ->
             configureAndroidCommon(extension, localProperties)
 

@@ -12,6 +12,7 @@ class AndroidTestConventionPlugin : Plugin<Project> {
 
         val localProperties = readLocalProperties()
         applyKtlintIfEnabled(localProperties)
+        constrainAndroidToolDependencies()
         extensions.configure(TestExtension::class.java) { extension ->
             configureAndroidCommon(extension, localProperties)
 

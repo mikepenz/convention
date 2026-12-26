@@ -21,6 +21,7 @@ class PublishingConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.vanniktech.maven.publish")
         pluginManager.apply("org.jetbrains.dokka")
         applyKtlintIfEnabled()
+        constrainAndroidToolDependencies()
 
         configureDocumentation()
         configurePublishing()
