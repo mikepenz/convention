@@ -13,6 +13,14 @@ dependencies {
     compileOnly(libs.dokka.gradlePlugin)
     compileOnly(libs.versionCatalogUpdate.gradlePlugin)
     compileOnly(libs.tapmoc.gradlePlugin)
+
+    // AGP (up to at least 9.5.3) pulls in a BouncyCastle version with a critical advisory (GHSA-9pwp-9qqc-pr26).
+    // These constraints are published with the plugin, and raise the version on the consumer's build classpath.
+    constraints {
+        implementation(libs.bouncycastle.bcpkix)
+        implementation(libs.bouncycastle.bcprov)
+        implementation(libs.bouncycastle.bcutil)
+    }
 }
 
 gradlePlugin {

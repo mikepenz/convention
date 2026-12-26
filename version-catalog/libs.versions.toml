@@ -28,6 +28,8 @@ stabilityAnalyzer = "0.15.0"
 paparazzi = "0.0.1-a03"
 composablePreviewScanner = "0.11.1"
 junit = "4.13.2"
+# security floor for the BouncyCastle version pulled in by AGP (GHSA-9pwp-9qqc-pr26), remove once AGP ships 1.86+
+bouncycastle = "1.86"
 
 [libraries]
 androidx-compose-runtime = { module = "androidx.compose.runtime:runtime", version.ref = "compose" }
@@ -72,6 +74,9 @@ aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3",
 composablePreviewScanner = { module = "io.github.sergio-sastre.ComposablePreviewScanner:android", version.ref = "composablePreviewScanner" }
 junit = { module = "junit:junit", version.ref = "junit" }
 # Build logic dependencies
+bouncycastle-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 android-lint-gradlePlugin = { module = "com.android.lint:com.android.lint.gradle.plugin", version.ref = "agp" }
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
