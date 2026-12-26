@@ -27,6 +27,14 @@ internal fun setupGenerateComposablePreviewPaparazziTestsTask(
         task.testPackageName.set(extension.testPackageName)
     }
 
+    // The generation task declares no outputs (see its documentation), so tools reading the test sources
+    // (ktlint, Android lint) need an explicit ordering to see the up to date file.
+    project.tasks.configureEach { task ->
+        if (task.name.contains("lint", ignoreCase = true)) {
+            task.mustRunAfter(generateTestsTask)
+        }
+    }
+
     // Make the (unit) test compilations and test tasks run after the generation task
     project.tasks.withType(KotlinCompilationTask::class.java).configureEach { compileTask ->
         if (compileTask.name.contains("Test", ignoreCase = true)) {
