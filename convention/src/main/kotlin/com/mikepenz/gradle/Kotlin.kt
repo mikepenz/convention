@@ -127,7 +127,7 @@ private fun Project.verifyKotlinPluginVersion(kotlinVersion: String) {
  * Configures Kotlin's built-in ABI validation (replaces the `org.jetbrains.kotlinx.binary-compatibility-validator` plugin).
  *
  * Enabled via `com.mikepenz.binary-compatibility-validator.enabled=true`, and can be disabled per module by setting it to `false`
- * in the module's `gradle.properties`. Modules containing `app` in their name are skipped, as are Android-only modules
+ * in the module's `gradle.properties`. Modules with `app` as a word in their name (e.g. `app`, `app-test`) are skipped, as are Android-only modules
  * (not supported for AGP built-in Kotlin as of Kotlin 2.5.0).
  *
  * Tasks: `checkKotlinAbi` (part of `check`) and `updateKotlinAbi`. Reference dumps are stored in `api/`, compatible with the
@@ -136,7 +136,7 @@ private fun Project.verifyKotlinPluginVersion(kotlinVersion: String) {
 @OptIn(ExperimentalAbiValidation::class)
 private fun Project.configureAbiValidation(extension: KotlinBaseExtension, localProperties: Properties?) {
     val enabled = readFlag("com.mikepenz.binary-compatibility-validator.enabled", false, localProperties)
-    if (!enabled || name.contains("app")) return
+    if (!enabled || isAppModuleName(name)) return
     if (extension is KotlinAndroidProjectExtension) {
         // As of Kotlin 2.5.0 the built-in ABI validation does not pick up the compilations of AGP's built-in Kotlin support
         logger.info("i: Kotlin ABI validation is not supported for Android-only (built-in Kotlin) module '$path', skipping.")
@@ -200,6 +200,9 @@ private fun Project.withKotlinExtension(action: KotlinBaseExtension.() -> Unit) 
     // which the Android plugin ids above cover
     plugins.withType(KotlinBasePlugin::class.java).configureEach { configure() }
 }
+
+/** `app`, `app-test`, `sample_app`, ... but not names which merely contain the letters, such as `mapper` or `wrapper`. */
+private fun isAppModuleName(name: String): Boolean = name.split('-', '_').any { it == "app" || it == "apps" }
 
 private fun String.majorMinor(): String = split('.').take(2).joinToString(".")
 
