@@ -9,6 +9,7 @@ import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
+import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import java.util.Base64
 
@@ -20,6 +21,7 @@ import java.util.Base64
  * or after `clean`. It always runs, and the file is deleted again when the build finishes ([KeystoreCleanupService]).
  * The base64 value is intentionally not a tracked task input and is never logged.
  */
+@DisableCachingByDefault(because = "Writes a signing keystore, which must never be stored in the build cache")
 abstract class MaterializeSigningKeystoreTask : DefaultTask() {
     @get:Internal
     abstract val storeBase64: Property<String>
