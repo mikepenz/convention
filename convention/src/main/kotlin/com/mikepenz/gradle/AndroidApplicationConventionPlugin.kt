@@ -1,6 +1,7 @@
 package com.mikepenz.gradle
 
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.mikepenz.gradle.utils.libs
 import com.mikepenz.gradle.utils.readFlag
 import com.mikepenz.gradle.utils.readLocalProperties
@@ -80,9 +81,32 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 }
             }
 
+            if (signing) warnIfReleaseIsUnsigned()
+
             extension.packaging.resources.excludes.addAll(
                 listOf("META-INF/licenses/**", "META-INF/AL2.0", "META-INF/LGPL2.1")
             )
+        }
+    }
+
+    /**
+     * Signing values are optional, so builds work without the secrets. Make it visible that the release build then has no
+     * signature. Checked once the build script was evaluated, as it may configure signing itself.
+     */
+    private fun Project.warnIfReleaseIsUnsigned() {
+        extensions.configure(ApplicationAndroidComponentsExtension::class.java) { components ->
+            components.finalizeDsl { extension ->
+                val release = extension.buildTypes.getByName("release")
+                val signed = release.signingConfig?.storeFile != null ||
+                    extension.productFlavors.any { it.signingConfig?.storeFile != null }
+                if (!signed) {
+                    logger.warn(
+                        "w: '$path' has 'com.mikepenz.android.signing.enabled=true', but no keystore is configured for the " +
+                            "release build in the `android` DSL. Unless it is signed " +
+                            "otherwise, check the 'com.mikepenz.android.signing.*' values."
+                    )
+                }
+            }
         }
     }
 
