@@ -11,6 +11,7 @@ import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.plugins.UnknownPluginException
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -30,10 +31,15 @@ private const val DEFAULT_KOTLIN_COMPAT_VERSION = "2.4.0"
 /** Oldest language version still accepted by the Kotlin compiler in use (2.0 and 2.1 are rejected as of Kotlin 2.5). */
 private val MIN_KOTLIN_COMPAT_VERSION = KotlinVersion.KOTLIN_2_2
 
-/** Plugin ids which provide the `kotlin` extension. */
+/** Plugin ids which provide the `kotlin` extension. The Android ones do so with AGP's built-in Kotlin support. */
 private val KOTLIN_PLUGIN_IDS = listOf(
     "org.jetbrains.kotlin.multiplatform",
     "org.jetbrains.kotlin.jvm",
+    "org.jetbrains.kotlin.android",
+    "com.android.application",
+    "com.android.library",
+    "com.android.test",
+    "com.android.dynamic-feature",
 )
 
 fun Project.configureKotlin(
@@ -59,8 +65,6 @@ fun Project.configureKotlin(
 
     tasks.withType(KotlinCompilationTask::class.java).configureEach {
         it.compilerOptions {
-            allWarningsAsErrors.set(warningsAsErrors)
-
             if (suppressVersionWarnings) {
                 freeCompilerArgs.add("-Xsuppress-version-warnings")
             }
@@ -93,6 +97,9 @@ fun Project.configureKotlin(
     }
 
     withKotlinExtension {
+        // a default on the extension, which all compilations inherit, so modules can still override it on the
+        // extension, target, compilation or task level
+        (this as? HasConfigurableKotlinCompilerOptions<*>)?.compilerOptions?.allWarningsAsErrors?.convention(warningsAsErrors)
         configureAbiValidation(this, localProperties)
     }
 }
@@ -189,7 +196,8 @@ private fun Project.withKotlinExtension(action: KotlinBaseExtension.() -> Unit) 
         }
     }
     KOTLIN_PLUGIN_IDS.forEach { id -> pluginManager.withPlugin(id) { configure() } }
-    // AGP 9+ built-in Kotlin applies the Kotlin base plugin without a plugin id
+    // AGP 9+ built-in Kotlin applies the Kotlin base plugin without a plugin id. It may do so before the extension exists,
+    // which the Android plugin ids above cover
     plugins.withType(KotlinBasePlugin::class.java).configureEach { configure() }
 }
 
