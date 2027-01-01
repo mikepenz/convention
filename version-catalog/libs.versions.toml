@@ -29,7 +29,7 @@ paparazzi = "2.0.0-alpha06"
 composablePreviewScanner = "0.11.1"
 junit = "4.13.2"
 # security floor for the BouncyCastle version pulled in by AGP (GHSA-9pwp-9qqc-pr26), remove once AGP ships 1.86+
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 
 [libraries]
 androidx-compose-runtime = { module = "androidx.compose.runtime:runtime", version.ref = "compose" }
